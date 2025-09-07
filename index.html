@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Attendance Tracker — Pro</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind customization
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+              400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+              800: '#3730a3', 900: '#312e81'
+            },
+            success: {
+              50: '#ecfdf5', 100:'#d1fae5', 200:'#a7f3d0', 300:'#6ee7b7', 400:'#34d399', 500:'#10b981', 600:'#059669'
+            },
+            danger: {
+              50:'#fef2f2',100:'#fee2e2',200:'#fecaca',300:'#fca5a5',400:'#f87171',500:'#ef4444',600:'#dc2626'
+            }
+          },
+          boxShadow: { soft: '0 10px 30px rgba(2,6,23,0.08)' },
+          borderRadius: { '2.5xl': '1.25rem' }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root{ --soft: 0 10px 30px rgba(2,6,23,0.08); }
+    /* Utility classes not relying on @apply (CDN-safe) */
+    .btn{ padding:.5rem 1rem; border:1px solid #e5e7eb; background:#fff; border-radius:0.75rem; box-shadow:var(--soft); transition: transform .06s, background .2s; }
+    .btn:hover{ background:#f8fafc; }
+    .btn:active{ transform:scale(.98); }
+    .btn-icon{ display:inline-flex; align-items:center; gap:.5rem; }
+    .btn-primary{ padding:.5rem 1rem; border:1px solid transparent; background:#4f46e5; color:#fff; border-radius:0.75rem; box-shadow:var(--soft); transition: transform .06s, background .2s; }
+    .btn-primary:hover{ background:#4338ca; }
+    .btn-primary:active{ transform:scale(.98); }
+    .btn-sm{ padding:.375rem .75rem; border:1px solid #e5e7eb; background:#fff; border-radius:.5rem; box-shadow:var(--soft); }
+    .btn-chip{ padding:.25rem .6rem; border:1px solid #e5e7eb; background:#fff; border-radius:999px; font-size:.8rem }
+    .btn-danger{ border-color:#fecaca; color:#b91c1c; background:#fff; }
+    .btn-danger:hover{ background:#fef2f2; }
+    .input{ width:100%; padding:.55rem 1rem; border:1px solid #d1d5db; border-radius:.75rem; outline:none; }
+    .input:focus{ box-shadow:0 0 0 3px rgba(99,102,241,.25); border-color:#818cf8; }
+    .input-sm{ padding:.4rem .65rem; border:1px solid #d1d5db; border-radius:.5rem; }
+    .toggle.selected{ background:#4f46e5; color:#fff; }
+    .status-badge{ padding:.25rem .55rem; border-radius:.5rem; font-weight:600; display:inline-block }
+    .status-P{ background:#d1fae5; color:#065f46; }
+    .status-A{ background:#fee2e2; color:#991b1b; }
+
+    /* Print styles — clean reports */
+    @media print {
+      .no-print{ display:none !important; }
+      body { color: #000; }
+      .print-page { page-break-after: always; }
+      a { text-decoration: none; color: #000; }
+      .shadow-xl, .shadow-soft { box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-brand-50 to-white text-slate-800">
+  <!-- Off-canvas mobile menu -->
+  <div id="mobileMenu" class="fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 bg-slate-900/40" aria-hidden="true"></div>
+    <nav class="absolute right-0 top-0 h-full w-72 bg-white shadow-2xl p-6 flex flex-col gap-3">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-lg font-semibold text-brand-700">Menu</span>
+        <button id="closeMenu" class="btn btn-icon" aria-label="Close menu"><span>✕</span></button>
+      </div>
+      <button data-view="dashboard" class="tab btn btn-icon">🏠 <span>Dashboard</span></button>
+      <button data-view="students" class="tab btn btn-icon">👩‍🎓 <span>Students</span></button>
+      <button data-view="attendance" class="tab btn btn-icon">📝 <span>Take Attendance</span></button>
+      <button data-view="reports" class="tab btn btn-icon">📊 <span>Reports</span></button>
+      <button data-view="settings" class="tab btn btn-icon">⚙️ <span>Settings</span></button>
+    </nav>
+  </div>
+
+  <!-- Toast / success dialog container -->
+  <div id="toasts" class="fixed top-4 right-4 z-[70] space-y-3"></div>
+
+  <!-- App Shell -->
+  <header class="bg-white/70 backdrop-blur sticky top-0 z-50 border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <h1 class="text-2xl font-bold text-brand-700 tracking-tight flex items-center gap-2">
+        <span>📘</span>
+        <span>Student Attendance Tracker</span>
+      </h1>
+      <!-- Desktop nav -->
+      <nav class="no-print hidden md:block">
+        <ul class="flex gap-2">
+          <li><button data-view="dashboard" class="tab btn">Dashboard</button></li>
+          <li><button data-view="students" class="tab btn">Students</button></li>
+          <li><button data-view="attendance" class="tab btn">Take Attendance</button></li>
+          <li><button data-view="reports" class="tab btn">Reports</button></li>
+          <li><button data-view="settings" class="tab btn">Settings</button></li>
+        </ul>
+      </nav>
+      <!-- Mobile hamburger -->
+      <button id="openMenu" class="md:hidden btn btn-icon no-print" aria-label="Open menu" aria-expanded="false">🍔</button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+    <!-- DASHBOARD -->
+    <section id="view-dashboard" class="view">
+      <div class="grid md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-2.5xl shadow-soft p-6">
+          <div class="text-sm text-slate-500">Students</div>
+          <div id="statStudents" class="text-3xl font-semibold">0</div>
+        </div>
+        <div class="bg-white rounded-2.5xl shadow-soft p-6">
+          <div class="text-sm text-slate-500">Total Days Marked</div>
+          <div id="statDays" class="text-3xl font-semibold">0</div>
+        </div>
+        <div class="bg-white rounded-2.5xl shadow-soft p-6">
+          <div class="text-sm text-slate-500">Class Average %</div>
+          <div id="statAvg" class="text-3xl font-semibold">0%</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2.5xl shadow-soft p-6 mt-4">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h2 class="text-lg font-semibold">Recent Attendance Dates</h2>
+          <div class="flex items-center gap-2 text-sm">
+            <span class="btn-chip">Present: <b id="dashPresent">0</b></span>
+            <span class="btn-chip">Absent: <b id="dashAbsent">0</b></span>
+          </div>
+        </div>
+        <div id="recentDates" class="mt-4 flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- STUDENTS -->
+    <section id="view-students" class="view hidden">
+      <div class="bg-white rounded-2.5xl shadow-soft p-6 space-y-6">
+        <h2 class="text-xl font-semibold">Manage Students</h2>
+        <form id="studentForm" class="grid md:grid-cols-5 gap-4">
+          <input id="name" class="input" placeholder="Full name" required />
+          <input id="roll" class="input" placeholder="Roll no." required />
+          <input id="section" class="input" placeholder="Section (e.g., DIT-A)" required />
+          <select id="gender" class="input">
+            <option value="">Gender (opt)</option>
+            <option>Female</option>
+            <option>Male</option>
+          </select>
+          <button class="btn-primary" type="submit">Add Student</button>
+        </form>
+
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex gap-2 w-full md:w-auto">
+            <input id="studentSearch" class="input md:max-w-sm" placeholder="Search by name/roll/section" />
+            <select id="filterSection" class="input w-40">
+              <option value="">All Sections</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button id="clearAllStudents" class="btn btn-danger" title="Delete all students" aria-label="Delete all students">Delete All</button>
+            <button id="exportCSV" class="btn">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-separate border-spacing-y-2 text-sm">
+            <thead>
+              <tr class="text-slate-500">
+                <th class="p-2">#</th>
+                <th class="p-2">Name</th>
+                <th class="p-2">Roll</th>
+                <th class="p-2">Section</th>
+                <th class="p-2">Gender</th>
+                <th class="p-2">Joined</th>
+                <th class="p-2 no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="studentTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAKE ATTENDANCE -->
+    <section id="view-attendance" class="view hidden">
+      <div class="bg-white rounded-2.5xl shadow-soft p-6 space-y-6">
+        <div class="flex items-center gap-4 flex-wrap">
+          <h2 class="text-xl font-semibold">Take Attendance</h2>
+          <input id="attDate" type="date" class="input w-44" />
+          <select id="attSection" class="input w-40"><option value="">All Sections</option></select>
+          <div class="ml-auto flex gap-2 no-print">
+            <button id="markAllP" class="btn">Mark All Present</button>
+            <button id="markAllA" class="btn">Mark All Absent</button>
+            <button id="saveAttendance" class="btn-primary">Save</button>
+          </div>
+        </div>
+
+        <div class="flex gap-2 text-sm">
+          <span class="btn-chip">Present Today: <b id="attPC">0</b></span>
+          <span class="btn-chip">Absent Today: <b id="attAC">0</b></span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-separate border-spacing-y-2">
+            <thead>
+              <tr class="text-slate-500">
+                <th class="p-2">#</th>
+                <th class="p-2">Student</th>
+                <th class="p-2">Roll</th>
+                <th class="p-2">Section</th>
+                <th class="p-2">Status</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sticky mobile action bar -->
+      <div class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 p-3 flex items-center justify-between gap-2 no-print">
+        <button id="mMarkAllP" class="btn w-1/3">All P</button>
+        <button id="mMarkAllA" class="btn w-1/3">All A</button>
+        <button id="mSave" class="btn-primary w-1/3">Save</button>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="view-reports" class="view hidden">
+      <div class="grid lg:grid-cols-2 gap-6">
+        <!-- Class Summary -->
+        <div class="bg-white rounded-2.5xl shadow-soft p-6 space-y-4 print-page">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <h2 class="text-xl font-semibold">Class Summary</h2>
+            <div class="flex gap-2">
+              <input id="repFrom" type="date" class="input w-40" />
+              <input id="repTo" type="date" class="input w-40" />
+              <select id="repSection" class="input w-40"><option value="">All Sections</option></select>
+            </div>
+          </div>
+          <div class="grid md:grid-cols-3 gap-4">
+            <div class="rounded-xl border border-slate-200 p-4"><div class="text-slate-500 text-sm">Days Marked</div><div id="sumDays" class="text-2xl font-semibold">0</div></div>
+            <div class="rounded-xl border border-slate-200 p-4"><div class="text-slate-500 text-sm">Class Avg %</div><div id="sumAvg" class="text-2xl font-semibold">0%</div></div>
+            <div class="rounded-xl border border-slate-200 p-4"><div class="text-slate-500 text-sm">Total Students</div><div id="sumStudents" class="text-2xl font-semibold">0</div></div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-separate border-spacing-y-2">
+              <thead><tr class="text-slate-500"><th class="p-2">#</th><th class="p-2">Student</th><th class="p-2">Roll</th><th class="p-2">% Present</th></tr></thead>
+              <tbody id="classSummary"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Student Detail -->
+        <div class="bg-white rounded-2.5xl shadow-soft p-6 space-y-4 print-page">
+          <h2 class="text-xl font-semibold">Student Report</h2>
+          <div class="flex gap-2 items-center flex-wrap">
+            <select id="reportStudent" class="input w-56"></select>
+            <input id="fromDate" type="date" class="input w-40" />
+            <input id="toDate" type="date" class="input w-40" />
+            <button id="genReport" class="btn">Generate</button>
+          </div>
+          <div id="studentPercent" class="text-3xl font-semibold">0%</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-separate border-spacing-y-2">
+              <thead><tr class="text-slate-500"><th class="p-2">Date</th><th class="p-2">Status</th></tr></thead>
+              <tbody id="studentReport"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view hidden">
+      <div class="bg-white rounded-2.5xl shadow-soft p-6 space-y-6">
+        <h2 class="text-xl font-semibold">Settings & Data</h2>
+        <div class="flex flex-wrap gap-2">
+          <button id="exportBtn" class="btn">Export JSON</button>
+          <label class="btn cursor-pointer">Import JSON
+            <input id="importFile" type="file" accept="application/json" class="hidden" />
+          </label>
+          <button id="resetBtn" class="btn btn-danger">Reset All Data</button>
+        </div>
+        <p class="text-slate-600 text-sm">Export creates a <code>.json</code> file with students and attendance. Import will overwrite current data.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Row templates -->
+  <template id="rowStudent">
+    <tr class="bg-white rounded-xl shadow-soft">
+      <td class="p-2 align-middle index"></td>
+      <td class="p-2 align-middle"><input class="edit-name input-sm"/></td>
+      <td class="p-2 align-middle"><input class="edit-roll input-sm w-28"/></td>
+      <td class="p-2 align-middle"><input class="edit-section input-sm w-28"/></td>
+      <td class="p-2 align-middle gender"></td>
+      <td class="p-2 align-middle join"></td>
+      <td class="p-2 align-middle no-print flex gap-2">
+        <button class="btn-sm save">Save</button>
+        <button class="btn-sm btn-danger delete">Delete</button>
+      </td>
+    </tr>
+  </template>
+
+  <template id="rowAttendance">
+    <tr class="bg-white rounded-xl shadow-soft">
+      <td class="p-2 align-middle index"></td>
+      <td class="p-2 align-middle name"></td>
+      <td class="p-2 align-middle roll"></td>
+      <td class="p-2 align-middle section"></td>
+      <td class="p-2 align-middle">
+        <div class="flex gap-2">
+          <button class="btn-sm toggle" data-val="P">Present</button>
+          <button class="btn-sm toggle" data-val="A">Absent</button>
+          <span class="status ml-2"></span>
+        </div>
+      </td>
+    </tr>
+  </template>
+
+  <script>
+    /* ----------------------------- Utilities ----------------------------- */
+    const $ = (s, r=document) => r.querySelector(s);
+    const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+    const todayISO = () => new Date().toISOString().slice(0,10);
+
+    function readJSON(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+    function writeJSON(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+    function showToast(msg, type='success'){ // type: success | danger | info
+      const box = document.createElement('div');
+      box.role = 'status';
+      box.className = `rounded-xl shadow-soft px-4 py-3 text-sm flex items-start gap-3 border ${type==='success' ? 'bg-success-50 text-emerald-900 border-success-200' : type==='danger' ? 'bg-danger-50 text-red-900 border-danger-200' : 'bg-white text-slate-800 border-slate-200'}`;
+      box.innerHTML = `<span>${type==='success' ? '✅' : type==='danger' ? '⛔' : 'ℹ️'}</span><div>${msg}</div>`;
+      $('#toasts').appendChild(box);
+      setTimeout(()=>{ box.style.opacity='0'; box.style.transform='translateX(8px)'; box.style.transition='all .3s'; }, 2400);
+      setTimeout(()=> box.remove(), 2800);
+    }
+
+    /* ----------------------------- Data Layer ---------------------------- */
+    let students = readJSON('students', []);
+    let attendanceByDate = readJSON('attendanceByDate', {});
+
+    function saveAll(){ writeJSON('students', students); writeJSON('attendanceByDate', attendanceByDate); }
+
+    function addStudent(name, roll, section, gender=''){
+      // prevent duplicate roll
+      if(students.some(s=>s.roll.trim().toLowerCase()===roll.trim().toLowerCase())){
+        showToast('Roll number already exists. Choose a different one.', 'danger');
+        return null;
+      }
+      const id = 'stu_' + (crypto.randomUUID ? crypto.randomUUID().slice(0,8) : Math.random().toString(36).slice(2,10));
+      const createdAt = todayISO();
+      const s = { id, name, roll, section, gender, createdAt };
+      students.push(s); saveAll();
+      // update section filter lists
+      refreshSectionFilters();
+      return s;
+    }
+
+    function deleteStudent(id){ students = students.filter(s=>s.id!==id); saveAll(); refreshSectionFilters(); }
+
+    function upsertAttendance(dateISO, id, status){
+      if(!attendanceByDate[dateISO]) attendanceByDate[dateISO] = {};
+      attendanceByDate[dateISO][id] = status; saveAll();
+    }
+
+    function markAll(dateISO, status, sectionFilter=''){
+      if(!attendanceByDate[dateISO]) attendanceByDate[dateISO] = {};
+      for(const s of students){
+        if(sectionFilter && s.section !== sectionFilter) continue;
+        attendanceByDate[dateISO][s.id] = status;
+      }
+      saveAll();
+    }
+
+    function getDatesInRange(fromISO, toISO){
+      const all = Object.keys(attendanceByDate).sort();
+      if(!fromISO && !toISO) return all;
+      return all.filter(d => (!fromISO || d>=fromISO) && (!toISO || d<=toISO));
+    }
+
+    function percentForStudent(id, fromISO=null, toISO=null){
+      const student = students.find(s=>s.id===id); if(!student) return 0;
+      const dates = getDatesInRange(fromISO, toISO).filter(d => d >= student.createdAt);
+      let days=0, present=0;
+      for(const d of dates){
+        const rec = attendanceByDate[d];
+        if(rec && rec[id]){ days++; if(rec[id]==='P') present++; }
+      }
+      return days ? Math.round((present/days)*100) : 0;
+    }
+
+    function classAverage(fromISO=null, toISO=null, sectionFilter=''){
+      let total=0, count=0;
+      for(const s of students){
+        if(sectionFilter && s.section!==sectionFilter) continue;
+        const p = percentForStudent(s.id, fromISO, toISO);
+        const dates = getDatesInRange(fromISO, toISO).filter(d => d >= s.createdAt);
+        let has = false; for(const d of dates){ if(attendanceByDate[d]?.[s.id]){ has=true; break; } }
+        if(has){ total += p; count++; }
+      }
+      return count ? Math.round(total/count) : 0;
+    }
+
+    function daysMarked(fromISO=null, toISO=null){ return getDatesInRange(fromISO, toISO).length; }
+
+    function countsForDate(dateISO, sectionFilter=''){ // present/absent counts
+      const rec = attendanceByDate[dateISO] || {}; let p=0, a=0;
+      for(const s of students){
+        if(sectionFilter && s.section!==sectionFilter) continue;
+        const v = rec[s.id]; if(v==='P') p++; else if(v==='A') a++;
+      }
+      return {p,a};
+    }
+
+    /* ----------------------------- Rendering ---------------------------- */
+    function setActive(view){
+      $$('.view').forEach(v=>v.classList.add('hidden'));
+      $('#view-'+view).classList.remove('hidden');
+      $$('.tab').forEach(b=>b.classList.toggle('ring-2', b.dataset.view===view));
+      if(view==='dashboard') renderDashboard();
+      if(view==='students') renderStudents();
+      if(view==='attendance') renderAttendance();
+      if(view==='reports') renderReports();
+      // close mobile menu when navigating
+      closeMobileMenu();
+    }
+
+    function renderDashboard(){
+      $('#statStudents').textContent = students.length;
+      $('#statDays').textContent = daysMarked();
+      $('#statAvg').textContent = classAverage()+ '%';
+      const dates = Object.keys(attendanceByDate).sort().reverse().slice(0,12);
+      const wrap = $('#recentDates'); wrap.innerHTML = '';
+      let totalP=0,totalA=0;
+      for(const d of dates){
+        const chip = document.createElement('span');
+        chip.className = 'px-3 py-1 rounded-full bg-brand-100 text-brand-700 text-sm';
+        const {p,a} = countsForDate(d); totalP+=p; totalA+=a;
+        chip.textContent = `${d} · P:${p} A:${a}`;
+        wrap.appendChild(chip);
+      }
+      $('#dashPresent').textContent = totalP;
+      $('#dashAbsent').textContent = totalA;
+    }
+
+    function renderStudents(){
+      // populate section filter options
+      refreshSectionFilters();
+      const tbody = $('#studentTable'); tbody.innerHTML = '';
+      const q = $('#studentSearch').value?.toLowerCase() || '';
+      const sec = $('#filterSection').value || '';
+      const list = students
+        .filter(s => (!sec || s.section===sec))
+        .filter(s => (
+          s.name.toLowerCase().includes(q) || s.roll.toLowerCase().includes(q) || s.section.toLowerCase().includes(q)
+        ));
+      const rowTpl = $('#rowStudent');
+      list.forEach((s,i)=>{
+        const row = rowTpl.content.cloneNode(true);
+        row.querySelector('.index').textContent = i+1;
+        row.querySelector('.edit-name').value = s.name;
+        row.querySelector('.edit-roll').value = s.roll;
+        row.querySelector('.edit-section').value = s.section;
+        row.querySelector('.gender').textContent = s.gender || '-';
+        row.querySelector('.join').textContent = s.createdAt;
+        row.querySelector('.save').addEventListener('click', ()=>{
+          // validate duplicate roll on save
+          const newRoll = row.querySelector('.edit-roll').value.trim();
+          if(students.some(x=>x.id!==s.id && x.roll.trim().toLowerCase()===newRoll.toLowerCase())){
+            showToast('Roll number already exists.', 'danger');
+            return;
+          }
+          s.name = row.querySelector('.edit-name').value.trim();
+          s.roll = newRoll;
+          s.section = row.querySelector('.edit-section').value.trim();
+          saveAll(); renderStudents(); showToast('Student updated successfully.');
+        });
+        row.querySelector('.delete').addEventListener('click', ()=>{
+          if(confirm('Delete this student?')){ deleteStudent(s.id); renderStudents(); showToast('Student deleted.'); }
+        });
+        tbody.appendChild(row);
+      });
+    }
+
+    function renderAttendance(){
+      refreshSectionFilters();
+      const tbody = $('#attendanceTable'); tbody.innerHTML = '';
+      const dateISO = $('#attDate').value || todayISO();
+      $('#attDate').value = dateISO; // sync input
+      const sec = $('#attSection').value || '';
+      const rec = attendanceByDate[dateISO] || {};
+      const rowTpl = $('#rowAttendance');
+      const filtered = students.filter(s=>(!sec || s.section===sec));
+      filtered.forEach((s,i)=>{
+        const row = rowTpl.content.cloneNode(true);
+        row.querySelector('.index').textContent = i+1;
+        row.querySelector('.name').textContent = s.name;
+        row.querySelector('.roll').textContent = s.roll;
+        row.querySelector('.section').textContent = s.section;
+        // current status badge
+        const statusSpan = row.querySelector('.status');
+        const setBadge = () => {
+          const v = (attendanceByDate[dateISO]||{})[s.id];
+          statusSpan.className = 'status';
+          if(v==='P'){ statusSpan.innerHTML = `<span class="status-badge status-P">P</span>`; }
+          else if(v==='A'){ statusSpan.innerHTML = `<span class="status-badge status-A">A</span>`; }
+          else statusSpan.textContent = '';
+        };
+        setBadge();
+        // Toggle buttons
+        row.querySelectorAll('.toggle').forEach(btn=>{
+          const val = btn.dataset.val;
+          const mark = ()=>{
+            upsertAttendance(dateISO, s.id, val);
+            setBadge();
+            updateAttCounts();
+          };
+          btn.addEventListener('click', mark);
+          if(rec[s.id]===val){ btn.classList.add('selected'); }
+        });
+        tbody.appendChild(row);
+      });
+      updateAttCounts();
+    }
+
+    function updateAttCounts(){
+      const dateISO = $('#attDate').value || todayISO();
+      const sec = $('#attSection').value || '';
+      const {p,a} = countsForDate(dateISO, sec);
+      $('#attPC').textContent = p; $('#attAC').textContent = a;
+    }
+
+    function renderReports(){
+      refreshSectionFilters();
+      const from = $('#repFrom').value || null; const to = $('#repTo').value || null; const sec = $('#repSection').value || '';
+      $('#sumDays').textContent = daysMarked(from, to);
+      $('#sumAvg').textContent = classAverage(from, to, sec) + '%';
+      const list = sec ? students.filter(s=>s.section===sec) : students.slice();
+      $('#sumStudents').textContent = list.length;
+      const tbody = $('#classSummary'); tbody.innerHTML='';
+      list.forEach((s,i)=>{
+        const tr = document.createElement('tr'); tr.className='bg-white rounded-xl shadow-soft';
+        const p = percentForStudent(s.id, from, to);
+        tr.innerHTML = `<td class="p-2">${i+1}</td><td class="p-2">${s.name}</td><td class="p-2">${s.roll}</td><td class="p-2 font-semibold">${p}%</td>`;
+        tbody.appendChild(tr);
+      });
+      // Student dropdown
+      const sel = $('#reportStudent'); sel.innerHTML = '';
+      for(const s of students){
+        const opt = document.createElement('option'); opt.value=s.id; opt.textContent=`${s.name} (${s.roll})`;
+        sel.appendChild(opt);
+      }
+      if(students.length===0){ $('#studentReport').innerHTML=''; $('#studentPercent').textContent='0%'; }
+    }
+
+    function refreshSectionFilters(){
+      const secs = [...new Set(students.map(s=>s.section).filter(Boolean))].sort();
+      for(const id of ['filterSection','attSection','repSection']){
+        const el = document.getElementById(id); if(!el) continue;
+        const prev = el.value;
+        el.innerHTML = '<option value="">All Sections</option>' + secs.map(s=>`<option>${s}</option>`).join('');
+        if(secs.includes(prev)) el.value = prev; else el.value = '';
+      }
+    }
+
+    /* ------------------------------- Events ------------------------------ */
+    // Tabs
+    $$('.tab').forEach(btn=>btn.addEventListener('click', ()=> setActive(btn.dataset.view)));
+
+    // Mobile menu
+    const mobileMenu = $('#mobileMenu');
+    const openMobileMenu = ()=>{ mobileMenu.classList.remove('hidden'); $('#openMenu').setAttribute('aria-expanded','true'); };
+    const closeMobileMenu = ()=>{ mobileMenu.classList.add('hidden'); $('#openMenu').setAttribute('aria-expanded','false'); };
+    const toggleMobileMenu = ()=> mobileMenu.classList.contains('hidden') ? openMobileMenu() : closeMobileMenu();
+    $('#openMenu').addEventListener('click', toggleMobileMenu);
+    $('#closeMenu').addEventListener('click', closeMobileMenu);
+    mobileMenu.addEventListener('click', (e)=>{ if(e.target===mobileMenu) closeMobileMenu(); });
+
+    // Student add
+    $('#studentForm').addEventListener('submit', e=>{
+      e.preventDefault();
+      const name = $('#name').value.trim();
+      const roll = $('#roll').value.trim();
+      const section = $('#section').value.trim();
+      const gender = $('#gender').value.trim();
+      if(!name || !roll || !section) return;
+      const added = addStudent(name, roll, section, gender);
+      if(!added) return; // duplicate roll handled
+      e.target.reset(); renderStudents(); renderDashboard();
+      showToast('Student added successfully ✅');
+    });
+
+    // Search & filters
+    $('#studentSearch').addEventListener('input', renderStudents);
+    $('#filterSection').addEventListener('change', renderStudents);
+
+    // Delete all students
+    $('#clearAllStudents').addEventListener('click', ()=>{
+      if(confirm('Delete ALL students? This cannot be undone.')){
+        students = []; saveAll(); renderStudents(); renderDashboard(); renderAttendance(); renderReports(); showToast('All students deleted.', 'danger');
+      }
+    });
+
+    // Export CSV
+    $('#exportCSV').addEventListener('click', ()=>{
+      const rows = [['Name','Roll','Section','Gender','Joined'], ...students.map(s=>[s.name,s.roll,s.section,s.gender||'',s.createdAt])];
+      const csv = rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = 'students.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    // Attendance
+    $('#attDate').addEventListener('change', renderAttendance);
+    $('#attSection').addEventListener('change', renderAttendance);
+    const saveToday = ()=>{ showToast('Attendance saved successfully ✅'); };
+    $('#markAllP').addEventListener('click', ()=>{ const d=$('#attDate').value||todayISO(); markAll(d,'P',$('#attSection').value||''); renderAttendance(); showToast('All marked Present for the selection.'); });
+    $('#markAllA').addEventListener('click', ()=>{ const d=$('#attDate').value||todayISO(); markAll(d,'A',$('#attSection').value||''); renderAttendance(); showToast('All marked Absent for the selection.'); });
+    $('#saveAttendance').addEventListener('click', saveToday);
+    // Mobile action bar
+    $('#mMarkAllP').addEventListener('click', ()=>$('#markAllP').click());
+    $('#mMarkAllA').addEventListener('click', ()=>$('#markAllA').click());
+    $('#mSave').addEventListener('click', ()=>$('#saveAttendance').click());
+
+    // Reports: filters
+    $('#repFrom').addEventListener('change', renderReports);
+    $('#repTo').addEventListener('change', renderReports);
+    $('#repSection').addEventListener('change', renderReports);
+
+    // Reports: student detail
+    $('#genReport').addEventListener('click', ()=>{
+      const id = $('#reportStudent').value; const from = $('#fromDate').value || null; const to = $('#toDate').value || null;
+      const percent = percentForStudent(id, from, to); $('#studentPercent').textContent = percent + '%';
+      const tbody = $('#studentReport'); tbody.innerHTML='';
+      const dates = getDatesInRange(from, to).filter(d => d >= (students.find(s=>s.id===id)?.createdAt||'0000-00-00'));
+      for(const d of dates){
+        const status = attendanceByDate[d]?.[id] || '-';
+        const tr = document.createElement('tr'); tr.className='bg-white rounded-xl shadow-soft';
+        tr.innerHTML = `<td class="p-2">${d}</td><td class="p-2 font-medium">${status==='P' ? '<span class=\'status-badge status-P\'>Present</span>' : status==='A' ? '<span class=\'status-badge status-A\'>Absent</span>' : '-'}</td>`;
+        tbody.appendChild(tr);
+      }
+    });
+
+    // Settings: export/import/reset
+    $('#exportBtn').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify({students, attendanceByDate}, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = 'attendance-data.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    $('#importFile').addEventListener('change', async (e)=>{
+      const file = e.target.files[0]; if(!file) return;
+      const text = await file.text();
+      try {
+        const data = JSON.parse(text);
+        if(!Array.isArray(data.students) || typeof data.attendanceByDate !== 'object') throw new Error('Invalid file');
+        students = data.students; attendanceByDate = data.attendanceByDate; saveAll();
+        showToast('Import successful ✅'); renderDashboard(); renderStudents(); renderAttendance(); renderReports();
+      } catch(err){ showToast('Import failed: '+err.message, 'danger'); }
+      e.target.value = '';
+    });
+
+    $('#resetBtn').addEventListener('click', ()=>{
+      if(confirm('Reset ALL data?')){ localStorage.removeItem('students'); localStorage.removeItem('attendanceByDate'); students=[]; attendanceByDate={}; renderDashboard(); renderStudents(); renderAttendance(); renderReports(); showToast('All data reset.', 'danger'); }
+    });
+
+    /* ------------------------------ On Load ------------------------------ */
+    // Sample data (first run)
+    if(students.length===0 && Object.keys(attendanceByDate).length===0){
+      addStudent('Ayesha Khan','101','DIT-A','Female');
+      addStudent('Bilal Ahmed','102','DIT-A','Male');
+      addStudent('Fatima Noor','103','DIT-A','Female');
+      const d1 = todayISO();
+      markAll(d1,'P');
+    }
+
+    // set defaults
+    $('#attDate').value = todayISO();
+    setActive('dashboard');
+  </script>
+</body>
+</html>
